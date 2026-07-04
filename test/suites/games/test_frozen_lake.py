@@ -46,7 +46,12 @@ class TestFrozenLake(EndToEndTest):
             model=FrozenLakeNet(),
         )
 
-        self.assert_run_successful(trainer, config)
+        weights_before = {name: weight.clone() for name, weight in trainer.get_model_state_dict().items()}
+        metrics: dict = {}
+        trainer.train(on_step_end=lambda instance, step, public: metrics.update(public))
+        self.assert_run_completed(trainer, config)
+        self.assert_weights_changed(weights_before, trainer.get_model_state_dict())
+        self.assert_metrics_produced(metrics)
 
     def test_frozen_lake_reanalyse_seq(self) -> None:
         config_path = os.path.join(os.path.dirname(__file__), "..", "..", "configs", "frozen_lake_reanalyse_seq_test.yaml")
@@ -58,7 +63,12 @@ class TestFrozenLake(EndToEndTest):
             model=FrozenLakeNet(),
         )
 
-        self.assert_run_successful(trainer, config)
+        weights_before = {name: weight.clone() for name, weight in trainer.get_model_state_dict().items()}
+        metrics: dict = {}
+        trainer.train(on_step_end=lambda instance, step, public: metrics.update(public))
+        self.assert_run_completed(trainer, config)
+        self.assert_weights_changed(weights_before, trainer.get_model_state_dict())
+        self.assert_metrics_produced(metrics)
 
     def test_frozen_lake_rpc(self) -> None:
         config_path = os.path.join(os.path.dirname(__file__), "..", "..", "configs", "frozen_lake_rpc_test.yaml")
@@ -70,4 +80,9 @@ class TestFrozenLake(EndToEndTest):
             model=FrozenLakeNet(),
         )
 
-        self.assert_run_successful(trainer, config)
+        weights_before = {name: weight.clone() for name, weight in trainer.get_model_state_dict().items()}
+        metrics: dict = {}
+        trainer.train(on_step_end=lambda instance, step, public: metrics.update(public))
+        self.assert_run_completed(trainer, config)
+        self.assert_weights_changed(weights_before, trainer.get_model_state_dict())
+        self.assert_metrics_produced(metrics)

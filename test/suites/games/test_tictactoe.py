@@ -39,28 +39,53 @@ class TestTicTacToe(EndToEndTest):
         config_path = os.path.join(os.path.dirname(__file__), "..", "..", "configs", "tictactoe_seq_test.yaml")
         config = AlphaZooConfig.from_yaml(config_path)
         trainer = AlphaZoo(env=tictactoe_v3.env(), config=config, model=TicTacToeNet())
-        self.assert_run_successful(trainer, config)
+        weights_before = {name: weight.clone() for name, weight in trainer.get_model_state_dict().items()}
+        metrics: dict = {}
+        trainer.train(on_step_end=lambda instance, step, public: metrics.update(public))
+        self.assert_run_completed(trainer, config)
+        self.assert_weights_changed(weights_before, trainer.get_model_state_dict())
+        self.assert_metrics_produced(metrics)
 
     def test_tictactoe_parallel_seq(self) -> None:
         config_path = os.path.join(os.path.dirname(__file__), "..", "..", "configs", "tictactoe_parallel_seq_test.yaml")
         config = AlphaZooConfig.from_yaml(config_path)
         trainer = AlphaZoo(env=tictactoe_v3.env(), config=config, model=TicTacToeNet())
-        self.assert_run_successful(trainer, config)
+        weights_before = {name: weight.clone() for name, weight in trainer.get_model_state_dict().items()}
+        metrics: dict = {}
+        trainer.train(on_step_end=lambda instance, step, public: metrics.update(public))
+        self.assert_run_completed(trainer, config)
+        self.assert_weights_changed(weights_before, trainer.get_model_state_dict())
+        self.assert_metrics_produced(metrics)
 
     def test_tictactoe_parallel_async(self) -> None:
         config_path = os.path.join(os.path.dirname(__file__), "..", "..", "configs", "tictactoe_parallel_async_test.yaml")
         config = AlphaZooConfig.from_yaml(config_path)
         trainer = AlphaZoo(env=tictactoe_v3.env(), config=config, model=TicTacToeNet())
-        self.assert_run_successful(trainer, config)
+        weights_before = {name: weight.clone() for name, weight in trainer.get_model_state_dict().items()}
+        metrics: dict = {}
+        trainer.train(on_step_end=lambda instance, step, public: metrics.update(public))
+        self.assert_run_completed(trainer, config)
+        self.assert_weights_changed(weights_before, trainer.get_model_state_dict())
+        self.assert_metrics_produced(metrics)
 
     def test_tictactoe_async(self) -> None:
         config_path = os.path.join(os.path.dirname(__file__), "..", "..", "configs", "tictactoe_async_test.yaml")
         config = AlphaZooConfig.from_yaml(config_path)
         trainer = AlphaZoo(env=tictactoe_v3.env(), config=config, model=TicTacToeNet())
-        self.assert_run_successful(trainer, config)
+        weights_before = {name: weight.clone() for name, weight in trainer.get_model_state_dict().items()}
+        metrics: dict = {}
+        trainer.train(on_step_end=lambda instance, step, public: metrics.update(public))
+        self.assert_run_completed(trainer, config)
+        self.assert_weights_changed(weights_before, trainer.get_model_state_dict())
+        self.assert_metrics_produced(metrics)
 
     def test_tictactoe_reanalyse_seq(self) -> None:
         config_path = os.path.join(os.path.dirname(__file__), "..", "..", "configs", "tictactoe_reanalyse_seq_test.yaml")
         config = AlphaZooConfig.from_yaml(config_path)
         trainer = AlphaZoo(env=tictactoe_v3.env(), config=config, model=TicTacToeNet())
-        self.assert_run_successful(trainer, config)
+        weights_before = {name: weight.clone() for name, weight in trainer.get_model_state_dict().items()}
+        metrics: dict = {}
+        trainer.train(on_step_end=lambda instance, step, public: metrics.update(public))
+        self.assert_run_completed(trainer, config)
+        self.assert_weights_changed(weights_before, trainer.get_model_state_dict())
+        self.assert_metrics_produced(metrics)
