@@ -12,6 +12,7 @@ from pettingzoo.utils.env import AECEnv
 from ray.actor import ActorHandle
 
 from .core.exception_handler import ExceptionHandler
+from .core.exceptions.stop_training import _StopTraining
 
 from .configs.alphazoo_config import AlphaZooConfig, CacheConfig, RecurrentConfig, RunningConfig
 from .configs.replay_buffer_config import ReanalyseConfig
@@ -161,9 +162,12 @@ class AlphaZoo:
 
     # ----------------------------------------------------- #
 
-    def train(self, on_step_end: Any = None) -> None:
+    def train(self, on_step_end: Any = None, on_heartbeat: Any = None) -> None:
         logger.setLevel(logging.INFO if self.config.verbose else logging.WARNING)
         logger.info("\n")
+
+        self._on_step_end = on_step_end
+        self._on_heartbeat = on_heartbeat
 
         self._lr_schedule_preview()
 
@@ -208,7 +212,7 @@ class AlphaZoo:
 
             steps_to_run = range(self.starting_step, training_steps) # 0-indexed
             for step in steps_to_run:
-                self._alive()
+                self._heartbeat()
 
                 self.current_step = step
                 logger.info(f"\nStarting step {step}/{training_steps}\n")
@@ -237,18 +241,13 @@ class AlphaZoo:
                 self._publish_model()
 
                 self._log_step_metrics(public, internal)
-                logger.info("\n-------------------------------------\n\n")
+                
+                if self._on_step_end is not None:
+                    callback_result = self._on_step_end(self, step, public)
+                    if callback_result is False:
+                        raise _StopTraining
 
-                stop_requested = False
-                if on_step_end is not None:
-                    callback_return = on_step_end(self, step, public)
-                    stop_requested = callback_return is False
-
-                self.metrics_store.clear()
-
-                if stop_requested:
-                    logger.info(f"\nStop requested; ending training after step {step}.\n")
-                    break
+                self.metrics_store.clear() # clear metrics last, so that they are visible to callbacks
 
             total_run_time = time.time() - run_start
             self.recorder.lifetime_scalar("time/total", total_run_time)
@@ -321,12 +320,16 @@ class AlphaZoo:
     # ----------------------------- PRIVATE METHODS --------------------------- #
     # ------------------------------------------------------------------------- #
 
-    def _alive(self) -> None:
+    def _heartbeat(self) -> None:
         self._selfplay_coordinator.alive()
         self._inference_server.alive()
         if self._reanalyse_enabled:
             ray.get(self._reanalyse_coordinator.alive.remote())
-            
+        if self._on_heartbeat is not None:
+            callback_result = self._on_heartbeat(self)
+            if callback_result is False:
+                raise _StopTraining
+
     def _initialize_model(self, model:  AlphaZooNet | AlphaZooRecurrentNet) -> bool:
         is_recurrent: bool = isinstance(model, AlphaZooRecurrentNet)
         if is_recurrent and self.config.recurrent is None:
@@ -443,19 +446,29 @@ class AlphaZoo:
             target = learning.epochs.batch_size
         target = min(target, learning.replay_buffer.window_size)
 
-        with Spinner(f"Early buffer fill 0/{target} positions") as spinner:
+        if len(self.replay_buffer) >= target:
+            return
+
+        with Spinner("Early buffer fill 0%") as spinner:
             while len(self.replay_buffer) < target:
-                self._alive()
+                self._heartbeat()
                 records = self._selfplay_coordinator.gather_games()
                 for record in records:
                     self.replay_buffer.save_game_record(record, self.current_step)
-                spinner.description = f"Early buffer fill {len(self.replay_buffer)}/{target} positions"
+                fill_ratio = min(1.0, len(self.replay_buffer) / target)
+                spinner.description = f"Early buffer fill {fill_ratio:.0%}"
 
     def _run_selfplay(self) -> int:
-        records = self._selfplay_coordinator.play_step()
+        with self._selfplay_spinner():
+            records = self._selfplay_coordinator.play_step()
         for record in records:
             self.replay_buffer.save_game_record(record, self.current_step)
         return len(records)
+
+    def _selfplay_spinner(self) -> Spinner:
+        if self.config.running.running_mode == "sequential":
+            return Spinner("Self-play ")
+        return Spinner("Waiting for selfplay ", max_duration=self.config.running.asynchronous.update_delay)
 
     def _run_reanalyse(self, config: ReanalyseConfig) -> None:
         # results from previous iterations
@@ -600,6 +613,7 @@ class AlphaZoo:
         logger.info(
             f"\nTimes - Selfplay: {selfplay_time:.3f}s | Training: {training_time:.3f}s | Step: {step_time:.3f}s\n"
         )
+        logger.info("\n-------------------------------------\n\n")
     
     def _lr_schedule_preview(self) -> None:
         if not self.config.scheduler.preview:

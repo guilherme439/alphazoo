@@ -15,7 +15,11 @@ trainer = AlphaZoo(env=pettingzoo_aec_env, config=config, model=my_net)
 trainer.train(on_step_end=callback)
 ```
 
-`on_step_end(az, step, public_metrics)` is called after each step; returning `False` stops training after the current step (clean exit + graceful shutdown), any other value continues.
+`train(on_step_end=None, on_heartbeat=None)` accepts two optional callbacks, both cooperative stop hooks that return `False` to end the run:
+- `on_step_end(az, step, public_metrics)` runs after each completed step.
+- `on_heartbeat(az)` runs on every heartbeat poll: once at the top of each training step and once per early buffer-fill iteration, so it can stop the run during the fill phase as well as during training.
+
+When either callback returns `False`, `train` raises the internal `_StopTraining` signal, which `ExceptionHandler` treats as a clean exit and routes into graceful shutdown. Any other return value continues.
 
 The model must subclass either `AlphaZooNet` or `AlphaZooRecurrentNet` (both from `alphazoo.networks`):
 - **`AlphaZooNet`**: standard network. `forward(x) -> (policy_logits, value_estimate)`.
@@ -30,7 +34,7 @@ The model must subclass either `AlphaZooNet` or `AlphaZooRecurrentNet` (both fro
 2. **Network training phase** (`_train_network`): samples batches from replay buffer, computes policy + value loss, backprops
 3. **Model distribution**: updated weights pushed to the inference server via `publish_model(state_dict)`. The state dict is sourced from `NetworkTrainer.get_state_dict()` so the orchestrator doesn't reach into the training-side `ModelHost` directly.
 
-`_setup_actors` builds three coordinators and returns them to `train`, which starts them before the loop: the `SelfPlayCoordinator` (self-play), the `ReanalyseCoordinator` (reanalyse, a Ray actor, present only when reanalyse is enabled), and the `InferenceServer` (inference). Each exposes a uniform `alive()`; every step the driver calls `_alive()`, which polls all three so that a worker which died inside an unawaited long-running future surfaces its exception in the main loop instead of hanging silently.
+`_setup_actors` builds three coordinators and returns them to `train`, which starts them before the loop: the `SelfPlayCoordinator` (self-play), the `ReanalyseCoordinator` (reanalyse, a Ray actor, present only when reanalyse is enabled), and the `InferenceServer` (inference). Each exposes a uniform `alive()`; every step (and every early buffer-fill iteration) the driver calls `_heartbeat()`, which polls all three so that a worker which died inside an unawaited long-running future surfaces its exception in the main loop instead of hanging silently, and then invokes the `on_heartbeat` callback when one was passed to `train`.
 
 The orchestrator creates two `ModelHost` instances at init: one with `training=True` (handed to `NetworkTrainer`) and one with `training=False` (handed to the inference server). See the Model Host section below.
 

@@ -2,6 +2,8 @@ import logging
 from types import TracebackType
 from typing import Callable, Optional
 
+from .exceptions.stop_training import _StopTraining
+
 logger = logging.getLogger("alphazoo")
 
 
@@ -19,14 +21,15 @@ class ExceptionHandler:
         exc: Optional[BaseException],
         tb: Optional[TracebackType],
     ) -> bool:
-        if exc_type is not None:
-            if issubclass(exc_type, KeyboardInterrupt):
-                logger.info("\nInterrupted by user — shutting down gracefully..."
-                            "\nPress Ctrl+C again to force immediate shutdown (can cause memory leaks)\n")
-            else:
-                logger.error("\nException found — shutting down gracefully...", exc_info=(exc_type, exc, tb))
-        else:
+        if exc_type is None:
             logger.info("\nShutting down gracefully\n")
+        elif issubclass(exc_type, _StopTraining):
+            logger.info("\nStop requested - shutting down gracefully\n")
+        elif issubclass(exc_type, KeyboardInterrupt):
+            logger.info("\nInterrupted by user - shutting down gracefully..."
+                        "\nPress Ctrl+C again to force immediate shutdown (can cause memory leaks)\n")
+        else:
+            logger.error("\nException found - shutting down gracefully...", exc_info=(exc_type, exc, tb))
 
         try:
             self._on_exit()

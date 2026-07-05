@@ -7,7 +7,6 @@ from ray import ObjectRef
 from ray.actor import ActorHandle
 from ray.util import ActorPool
 
-from ..._internal_utils.progress import Spinner
 from ...configs.alphazoo_config import AsynchronousConfig, RunningConfig, SequentialConfig
 from ...configs.search_config import SearchConfig
 from ...ialphazoo_game import IAlphazooGame
@@ -83,8 +82,7 @@ class SelfPlayCoordinator:
         return ray.get([gamer.get_metrics.remote() for gamer in self._gamers])
 
     def _play_sequential_step(self, config: SequentialConfig) -> list[GameRecord]:
-        with Spinner("Self-play "):
-            return self._play_n_games_sequential(config.num_games_per_step)
+        return self._play_n_games_sequential(config.num_games_per_step)
 
     def _gather_sequential(self) -> list[GameRecord]:
         return self._play_n_games_sequential(len(self._gamers))
@@ -103,12 +101,11 @@ class SelfPlayCoordinator:
         poll_interval = 0.1
         collected: list[GameRecord] = []
 
-        with Spinner("Waiting for selfplay ", max_duration=config.update_delay):
-            while time.time() < deadline:
-                collected.extend(self.collect_completed_games())
-                if self._collected_min_games(collected, config.min_num_games):
-                    return collected
-                time.sleep(poll_interval)
+        while time.time() < deadline:
+            collected.extend(self.collect_completed_games())
+            if self._collected_min_games(collected, config.min_num_games):
+                return collected
+            time.sleep(poll_interval)
 
         return collected
 
