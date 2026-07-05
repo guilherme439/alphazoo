@@ -22,60 +22,42 @@ Any [PettingZoo](https://pettingzoo.farama.org/) (AEC) or [Gymnasium](https://gy
 
 ### Performance
 <dl>
-<dt>✅ <strong>Inference cache</strong></dt>
-<dd>Repeated positions skip the network entirely during search.</dd>
-<dt>✅ <strong>Batched inference server</strong></dt>
-<dd>Self-play workers pool their evaluations into GPU batches.</dd>
-<dt>✅ <strong>Multi-GPU</strong></dt>
-<dd>Inference is sharded across every GPU on the machine or cluster.</dd>
-<dt>✅ <strong>Zero-copy shared memory</strong></dt>
-<dd>On a single machine, workers exchange data with the inference server through shared memory, avoiding serialization overhead.</dd>
+<dd>✅ <strong>Inference cache</strong><br>Repeated positions skip the network entirely during search.</dd>
+<dd>✅ <strong>Batched inference server</strong><br>Self-play workers pool their evaluations into GPU batches.</dd>
+<dd>✅ <strong>Multi-GPU</strong><br>Inference is sharded across every GPU on the machine or cluster.</dd>
+<dd>✅ <strong>Zero-copy shared memory</strong><br>On a single machine, workers exchange data with the inference server through shared memory, avoiding serialization overhead.</dd>
 </dl>
 
 ### Data
 <dl>
-<dt>✅ <strong>Deduplicating replay buffer</strong></dt>
-<dd>Identical positions are merged instead of stored repeatedly, improving data efficiency.</dd>
-<dt>✅ <strong>Reanalyse</strong></dt>
-<dd>Old positions are periodically re-searched with fresh MCTS to refresh their targets.</dd>
-<dt>✅ <strong>Configurable value perspective</strong></dt>
-<dd>Interpret values from the current player's side (as in AlphaZero) or from a fixed absolute side.</dd>
-<dt>✅ <strong>Flexible batching and losses</strong></dt>
-<dd>Sample-based or epoch-based data extraction, with a choice of policy and value losses (KL, cross-entropy, MSE, and more).</dd>
+<dd>✅ <strong>Deduplicating replay buffer</strong><br>Identical positions are merged instead of stored repeatedly, improving data efficiency.</dd>
+<dd>✅ <strong>Reanalyse</strong><br>Old positions are periodically re-searched with fresh MCTS to refresh their targets.</dd>
+<dd>✅ <strong>Configurable value perspective</strong><br>Interpret values from the current player's side (as in AlphaZero) or from a fixed absolute side.</dd>
+<dd>✅ <strong>Flexible batching and losses</strong><br>Sample-based or epoch-based data extraction, with a choice of policy and value losses (KL, cross-entropy, MSE, and more).</dd>
 </dl>
 
 ### Search
 <dl>
-<dt>✅ <strong>Multi-threaded search</strong></dt>
-<dd>Each search runs its simulations across multiple threads, using virtual loss to keep them exploring different paths.</dd>
-<dt>✅ <strong>Configurable exploration</strong></dt>
-<dd>Beyond the usual root noise and temperature schedule, it adds knobs like prior temperature and value scaling.</dd>
+<dd>✅ <strong>Multi-threaded search</strong><br>Each search runs its simulations across multiple threads, using virtual loss to keep them exploring different paths.</dd>
+<dd>✅ <strong>Configurable exploration</strong><br>Beyond the usual root noise and temperature schedule, it adds knobs like prior temperature and value scaling.</dd>
 </dl>
 
 ### General
 <dl>
-<dt>✅ <strong>Any environment, any network</strong></dt>
-<dd>Bring your own env and network, AlphaZoo handles the rest.</dd>
-<dt>✅ <strong>Runs anywhere</strong></dt>
-<dd>The same code runs on a single machine or scales across a multi-node cluster, sequentially or fully asynchronously.</dd>
-<dt>✅ <strong>GPU-accelerated</strong></dt>
-<dd>Both training and inference run on the GPU.</dd>
-<dt>✅ <strong>Save and resume</strong></dt>
-<dd>Thread-safe methods to snapshot and restore the full training state (weights, optimizer, scheduler, replay buffer), even mid-run.</dd>
-<dt>✅ <strong>Learning-rate schedules</strong></dt>
-<dd>Step, linear, or sine, with plenty of customization.</dd>
-<dt>✅ <strong>Standalone MCTS utilities</strong></dt>
-<dd>Utility functions to run a network-guided or network-free search on any environment in a single call.</dd>
+<dd>✅ <strong>Any environment, any network</strong><br>Bring your own env and network, AlphaZoo handles the rest.</dd>
+<dd>✅ <strong>Runs anywhere</strong><br>The same code runs on a single machine or scales across a multi-node cluster, sequentially or fully asynchronously.</dd>
+<dd>✅ <strong>GPU-accelerated</strong><br>Both training and inference run on the GPU.</dd>
+<dd>✅ <strong>Save and resume</strong><br>Thread-safe methods to snapshot and restore the full training state (weights, optimizer, scheduler, replay buffer), even mid-run.</dd>
+<dd>✅ <strong>Learning-rate schedules</strong><br>Step, linear, or sine, with plenty of customization.</dd>
+<dd>✅ <strong>Standalone MCTS utilities</strong><br>Utility functions to run a network-guided or network-free search on any environment in a single call.</dd>
 </dl>
 
 ### Extras
 A couple of more specialised features, carried over from the research project AlphaZoo grew out of:
 
 <dl>
-<dt>✅ <strong>Recurrent "thinking" networks</strong></dt>
-<dd><a href="https://github.com/aks2203/deep-thinking">DeepThinking</a>-style nets (via <code>AlphaZooRecurrentNet</code>) that iterate on a hidden state and can run for more iterations at test time than in training.</dd>
-<dt>✅ <strong>Progressive loss</strong></dt>
-<dd>Also from DeepThinking; trains recurrent nets to produce good outputs at any iteration count.</dd>
+<dd>✅ <strong>Recurrent "thinking" networks</strong><br><a href="https://github.com/aks2203/deep-thinking">DeepThinking</a>-style nets (via <code>AlphaZooRecurrentNet</code>) that iterate on a hidden state and can run for more iterations at test time than in training.</dd>
+<dd>✅ <strong>Progressive loss</strong><br>Also from DeepThinking; trains recurrent nets to produce good outputs at any iteration count.</dd>
 </dl>
 
 ## Roadmap
@@ -83,15 +65,15 @@ A couple of more specialised features, carried over from the research project Al
 Planned additions:
 
 <dl>
-<dt>⬜ <strong>Gumbel action selection</strong></dt>
-<dd>The Gumbel AlphaZero method for stronger play at low simulation counts.</dd>
-<dt>⬜ <strong>Network quantization</strong></dt>
-<dd>Lower-precision inference for higher self-play throughput.</dd>
+<dd>⬜ <strong>Gumbel action selection</strong><br>The Gumbel AlphaZero method for stronger play at low simulation counts.</dd>
+<dd>⬜ <strong>Network quantization</strong><br>Lower-precision inference for higher self-play throughput.</dd>
 </dl>
 
 ## Installation
 
-AlphaZoo isn't published on PyPI yet, but it is straightforward to install from source. The [installation guide](docs/install.md) walks through the full setup - Python 3.14, GPU drivers, and the package itself.
+AlphaZoo isn't published on PyPI, but it is straightforward to install from source. The [installation guide](docs/install.md) walks through the full setup - Python 3.14, GPU drivers, and the package itself.
+
+Note: AlphaZoo is also kept close to Python's free-threaded runtime: all dependencies except Ray are compatible with Python 3.14t. If Ray ever adds support for it, alphazoo will be able to make use of true parallel Python execution.
 
 ## Quick Start
 
