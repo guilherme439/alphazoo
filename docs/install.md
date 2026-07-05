@@ -2,6 +2,8 @@
 
 ## Prerequisites
 
+AlphaZoo runs on AMD GPUs (ROCm), NVIDIA GPUs (CUDA), or CPU. NVIDIA and CPU users can rely on the default PyTorch wheel that installs automatically with alphazoo, and can skip the AMD-only steps (the ROCm drivers here and the PyTorch install in step 2 of [Install](#install)).
+
 ### 1. GPU drivers (AMD only)
 
 PyTorch's AMD build runs on the system ROCm stack - the `amdgpu` kernel driver and the ROCm runtime. Install it with [AMD's ROCm install guide](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/) for your distribution, then confirm the installed version:
@@ -10,7 +12,7 @@ PyTorch's AMD build runs on the system ROCm stack - the `amdgpu` kernel driver a
 cat /opt/rocm/.info/version
 ```
 
-That determines the version need in the PyTorch installation step (ex: `7.2.4` -> `rocm7.2`)
+That determines the version needed in the PyTorch installation step (ex: `7.2.4` -> `rocm7.2`)
 
 
 ### 2. uv (recommended)
@@ -45,11 +47,15 @@ The [PyTorch install selector](https://pytorch.org/get-started/locally/) lists w
 
 ### 3. Install alphazoo
 
-```bash
-# to use the package
-pip install .
+To use the package:
 
-# for development - editable install with test tooling
+```bash
+pip install .
+```
+
+For development, an editable install with test tooling:
+
+```bash
 pip install -e . --group dev
 ```
 

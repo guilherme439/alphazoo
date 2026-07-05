@@ -2,7 +2,7 @@
 
 All configuration is done through `AlphaZooConfig` and its nested dataclasses. Every field has a default value, so you only need to specify what you want to change.
 
-A complete example is available at [`configs/examples/connect_four.yaml`](https://github.com/guilherme439/alphazoo/blob/master/src/alphazoo/configs/examples/connect_four.yaml).
+A complete example is available at [`connect_four.yaml`](../src/alphazoo/configs/examples/connect_four.yaml).
 
 ## Quick Links
 
@@ -62,6 +62,7 @@ AlphaZooConfig
 │   │   ├── window_size
 │   │   ├── leak_chance
 │   │   └── reanalyse: ReanalyseConfig
+│   │       ├── enabled
 │   │       ├── num_workers
 │   │       ├── positions_per_step
 │   │       ├── min_buffer_fill_ratio
@@ -88,12 +89,26 @@ AlphaZooConfig
 │       ├── weight_decay
 │       ├── momentum
 │       └── nesterov
-├── scheduler: SchedulerConfig  (discriminated by `type`)
-│   ├── preview
-│   └── type: step | linear | sin
-│       ├── step    -> start_lr, boundaries, gamma
-│       ├── linear  -> start_lr, end_lr, steps_covered
-│       └── sin     -> min_lr, max_lr, phase, start_period, end_period, steps_covered, sweep_exponent, damping, floor
+├── scheduler: SchedulerConfig  (discriminated union on `type`)
+│   ├── preview  (shared by all variants)
+│   ├── step: StepSchedulerConfig
+│   │   ├── start_lr
+│   │   ├── boundaries
+│   │   └── gamma
+│   ├── linear: LinearSchedulerConfig
+│   │   ├── start_lr
+│   │   ├── end_lr
+│   │   └── steps_covered
+│   └── sin: SinSchedulerConfig
+│       ├── min_lr
+│       ├── max_lr
+│       ├── phase
+│       ├── start_period
+│       ├── end_period
+│       ├── steps_covered
+│       ├── sweep_exponent
+│       ├── damping
+│       └── floor
 └── search: SearchConfig
     ├── simulation: SimulationConfig
     │   ├── mcts_simulations
@@ -141,9 +156,9 @@ When `observation_format` and `network_input_format` differ, the `PettingZooWrap
 
 ### Value Perspective
 
-- **`true`** (default): Observations are ego-centric — plane 0 represents the current player's pieces. The network receives inputs and produces outputs from the current player's perspective.
+- **`true`** (default): Observations are ego-centric - plane 0 represents the current player's pieces. The network receives inputs and produces outputs from the current player's perspective.
 
-- **`false`**: Observations are absolute — the layout is the same regardless of which player is acting. The network outputs values from a fixed perspective: positive values are winning for player 1, negative for player 2.
+- **`false`**: Observations are absolute - the layout is the same regardless of which player is acting. The network outputs values from a fixed perspective: positive values are winning for player 1, negative for player 2.
 
 ### Observation Formats
 
@@ -169,7 +184,7 @@ Controls self-play execution, parallelism, and early-game exploration.
 
 **Sequential**: Each training step plays a fixed number of games, then trains. Self-play and training never overlap. Deterministic and easier to debug.
 
-**Asynchronous**: Self-play workers run continuously in the background. The trainer waits between training steps for `update_delay` seconds, or — if `min_num_games` is set — exits the wait early once that many new games have been queued. Higher throughput, but games may use slightly stale weights.
+**Asynchronous**: Self-play workers run continuously in the background. The trainer waits between training steps for `update_delay` seconds, or - if `min_num_games` is set - exits the wait early once that many new games have been queued. Higher throughput, but games may use slightly stale weights.
 
 ### Sequential
 
@@ -220,7 +235,7 @@ When enabled, the training loss blends the full-iteration output with the output
 loss = (1 - prog_alpha) * full_loss + prog_alpha * progressive_loss
 ```
 
-This encourages the network to produce reasonable outputs at any iteration count, not just the final one. Set `prog_alpha` between 0 and 1 to control the blend — higher values place more emphasis on intermediate outputs.
+This encourages the network to produce reasonable outputs at any iteration count, not just the final one. Set `prog_alpha` between 0 and 1 to control the blend - higher values place more emphasis on intermediate outputs.
 
 ---
 
@@ -255,8 +270,9 @@ Re-runs MCTS on positions already in the buffer using the current network, refre
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `num_workers` | `int` | `0` | Number of parallel reanalyse workers. `0` disables reanalyse entirely. |
-| `positions_per_step` | `int` | `0` | Number of oldest entries dispatched to the reanalyser pool per training step. |
+| `enabled` | `bool` | `false` | Master switch for reanalyse. When `false`, no reanalyse workers are created and buffered positions are never re-searched. |
+| `num_workers` | `int` | `1` | Number of parallel reanalyse workers. |
+| `positions_per_step` | `int` | `1` | Number of oldest entries dispatched to the reanalyser pool per training step. |
 | `min_buffer_fill_ratio` | `float` | `0.5` | Skip reanalyse until `len(buffer) / window_size` reaches this threshold. |
 | `compress_games` | `bool` | `false` | zlib-compress each stored game snapshot, trading (de)compression CPU on save and reanalyse for lower replay-buffer memory. No effect unless reanalyse is enabled. |
 | `search` | `SearchConfig` | inherits from top-level `search` | MCTS search config for reanalyse |

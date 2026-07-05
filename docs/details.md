@@ -2,7 +2,7 @@
 
 ## Networks
 
-AlphaZoo accepts two network types. Both are `nn.Module` subclasses — internal architecture is unconstrained.
+AlphaZoo accepts two network types. Both are `nn.Module` subclasses - internal architecture is unconstrained.
 
 ### Standard: `AlphaZooNet`
 
@@ -81,7 +81,6 @@ class MyGame(IAlphazooGame):
     def legal_actions_mask(self) -> np.ndarray: ...  # 1-D float32 mask over actions
     def action_shape(self) -> tuple[int, ...]: ...
     def state_shape(self) -> tuple[int, ...]: ...
-    # action_size() and state_size() are provided (product of the shapes)
 ```
 
 If you enable reanalyse and your game holds state that does *not* survive `cloudpickle.dumps` / `cloudpickle.loads`, you must override the (de)serialize methods in `IAlphazooGame`. Without reanalyse, the methods are never called so you dont need to worry.
@@ -94,14 +93,37 @@ All config is done through `AlphaZooConfig` and its nested dataclasses. Every fi
 
 See the [Configuration Reference](configuration.md) for a complete list of all options, including the full config tree, field types, defaults, and descriptions.
 
-A complete example is available at [`configs/examples/connect_four.yaml`](../configs/examples/connect_four.yaml).
+A complete example is available at [`connect_four.yaml`](../src/alphazoo/configs/examples/connect_four.yaml).
 
 
 ---
 
 ## Callbacks
 
-The `on_step_end` callback receives the `AlphaZoo` instance, the current step number, and a public metrics dict:
+`train()` accepts two optional callbacks:
+
+- `on_step_end(az, step, metrics)` - runs after each completed training step.
+- `on_heartbeat(az)` - runs on every heartbeat poll.
+
+```python
+trainer.train(on_step_end=on_step_end, on_heartbeat=on_heartbeat)
+```
+
+### Early stopping
+
+AlphaZoo follows the convention that a callback returning `False` requests an early stop. When either callback returns `False`, training stops cleanly and runs the normal graceful shutdown; any other return value continues.
+
+```python
+def on_step_end(az, step, metrics):
+    if some_condition:
+        return False  # stop after the current step
+```
+
+Because `on_heartbeat` also fires during the early buffer fill, it can stop the run before the first training step even begins, if needed.
+
+### Metrics
+
+Alongside the step number, `on_step_end` receives a dict of public metrics:
 
 ```python
 def on_step_end(az, step, metrics):
@@ -109,17 +131,12 @@ def on_step_end(az, step, metrics):
     print(f"  episode_len_mean:    {metrics['rollout/episode_len_mean']:.1f}")
     print(f"  combined_loss:       {metrics.get('train/combined_loss')}")
     print(f"  replay_buffer_size:  {metrics['train/replay_buffer_size']}")
-
-trainer.train(on_step_end=on_step_end)
 ```
-
-Public metrics (available in callback):
 
 | Key | Description |
 |---|---|
 | `step` | Current training step |
 | `rollout/episode_len_mean` | Average moves per game |
-| `rollout/moves` | Total moves this step |
 | `rollout/games` | Total games this step |
 | `train/value_loss` | Value head loss |
 | `train/policy_loss` | Policy head loss |
@@ -130,19 +147,6 @@ Public metrics (available in callback):
 | `inference/cache_hit_ratio` | Inference cache hit ratio |
 | `inference/cycle_size` | Mean number of requests per inference run |
 | `inference/bucket_size` | Mean bucket size per inference run |
-
-Use this callback for checkpointing, logging, or early stopping.
-
-### Early stopping
-
-The return value of `on_step_end` is used a convention to request early shutdown.
-Return `False` from `on_step_end` to stop training after the current step. The loop exits cleanly and runs the normal graceful shutdown. Any other return value continues training.
-
-```python
-def on_step_end(az, step, metrics):
-    if some_condition:
-        return False  # stop after the current step
-```
 
 ---
 

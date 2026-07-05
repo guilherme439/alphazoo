@@ -1,33 +1,72 @@
 # AlphaZoo
 
-Optimized Standalone AlphaZero implementation with native support for [PettingZoo](https://github.com/Farama-Foundation/PettingZoo) environments.
+**Optimized, standalone AlphaZero implementation with native support for [PettingZoo](https://github.com/Farama-Foundation/PettingZoo) and [Gymnasium](https://github.com/Farama-Foundation/Gymnasium) environments.**
 
+AlphaZoo is a fast, easy-to-use AlphaZero engine written entirely in Python(3.14) and PyTorch. Hand it an environment and a network, call `train()`, and it learns the game from scratch through self-play. It was designed to be trainable on your home computer, but it can also adapt to multi-node clusters using [Ray](https://github.com/ray-project/ray).
+
+## Games
+
+AlphaZoo targets the setting AlphaZero was built for: **two-player zero-sum (or single-player), deterministic, fully-observable games with a discrete action space.**
+
+Any [PettingZoo](https://pettingzoo.farama.org/) (AEC) or [Gymnasium](https://gymnasium.farama.org/) environment that fits works out of the box; for anything else, you implement the [`IAlphazooGame`](src/alphazoo/ialphazoo_game.py) interface directly. These environments are included in our test suite:
+
+| Game | Players | Environment |
+|------|:---:|------|
+| Tic-Tac-Toe | 2 | `tictactoe_v3` (PettingZoo) |
+| Connect Four | 2 | `connect_four_v3` (PettingZoo) |
+| Go | 2 | `go_v5` (PettingZoo) |
+| Chess | 2 | `chess_v6` (PettingZoo) |
+| Frozen Lake | 1 | `FrozenLake-v1` (Gymnasium) |
 
 ## Features
 
-### Standard AlphaZero
-
-&nbsp;&nbsp;&nbsp;&nbsp; ✅ &nbsp; Works with **any game** and **any network**.  
-&nbsp;&nbsp;&nbsp;&nbsp; ✅ &nbsp; Can run **sequential** or fully **asynchronously** (uses [Ray](https://github.com/ray-project/ray) under the hood).  
-&nbsp;&nbsp;&nbsp;&nbsp; ✅ &nbsp; **GPU-accelerated** training and inference.  
-&nbsp;&nbsp;&nbsp;&nbsp; ✅ &nbsp; High-throughput via **inference server** with **shared-memory IPC** and **inference cache**.
-
-### Beyond AlphaZero 
-
-&nbsp;&nbsp;&nbsp;&nbsp; ✅ &nbsp; Support for [DeepThinking](https://github.com/aks2203/deep-thinking) networks and **progressive loss**.  
-&nbsp;&nbsp;&nbsp;&nbsp; ✅ &nbsp; Supports **different value perspectives** (_player dependent_, like the original alphazero, or _static_).  
-&nbsp;&nbsp;&nbsp;&nbsp; ✅ &nbsp; Allows different **data sampling** methods and loss functions.  
+### Performance
+&nbsp;&nbsp; ✅ &nbsp; **Inference cache** - repeated positions skip the network entirely during search.  
+&nbsp;&nbsp; ✅ &nbsp; **Batched inference server** - self-play workers pool their evaluations into GPU batches.  
+&nbsp;&nbsp; ✅ &nbsp; **Multi-GPU** - inference is sharded across every GPU on the machine or cluster.  
+&nbsp;&nbsp; ✅ &nbsp; **Zero-copy shared memory** - on a single machine, workers exchange data with the inference server through shared memory, avoiding serialization overhead.  
 
 
-## Getting Started
+### Data
+&nbsp;&nbsp; ✅ &nbsp; **Deduplicating replay buffer** - identical positions are merged instead of stored repeatedly, improving data efficiency.  
+&nbsp;&nbsp; ✅ &nbsp; **Reanalyse** - old positions are periodically re-searched with fresh MCTS to refresh their targets.  
+&nbsp;&nbsp; ✅ &nbsp; **Configurable value perspective** - interpret values from the current player's side (as in AlphaZero) or from a fixed absolute side.  
+&nbsp;&nbsp; ✅ &nbsp; **Flexible batching and losses** - sample-based or epoch-based data extraction, with a choice of policy and value losses (KL, cross-entropy, MSE, and more).
 
-- [Installation](docs/install.md)
+### Search
+&nbsp;&nbsp; ✅ &nbsp; **Multi-threaded search** - each search runs its simulations across multiple threads, using virtual loss to keep them exploring different paths.  
+&nbsp;&nbsp; ✅ &nbsp; **Configurable exploration** - beyond the usual root noise and temperature schedule, it adds knobs like prior temperature, and value scaling.
 
-## Basic Usage
+### General
+&nbsp;&nbsp; ✅ &nbsp; **Any environment, any network** - bring your own env and network, AlphaZoo handles the rest.  
+&nbsp;&nbsp; ✅ &nbsp; **Runs anywhere** - the same code runs on a single machine or scales across a multi-node cluster, sequentially or fully asynchronously.  
+&nbsp;&nbsp; ✅ &nbsp; **GPU-accelerated** training and inference.  
+&nbsp;&nbsp; ✅ &nbsp; **Save and resume** - thread-safe methods to snapshot and restore the full training state (weights, optimizer, scheduler, replay buffer), even mid-run.  
+&nbsp;&nbsp; ✅ &nbsp; **Learning-rate schedules** - step, linear, or sine, with plenty of customization.  
+&nbsp;&nbsp; ✅ &nbsp; **Standalone MCTS utilities** - utility functions to run a network-guided or network-free search on any environment in a single call.
 
-AlphaZoo works with any PettingZoo AEC environment. Pass the env, a network, and a config — then call `train()`.
+### Extras
+A couple of more specialised features, carried over from the research project AlphaZoo grew out of:
 
-`AlphaZooNet` is the simplest network interface that alphazoo accepts. It is simply a nn.Module that implements `forward(x) -> (policy_logits, value_estimate)`.
+&nbsp;&nbsp; ✅ &nbsp; **Recurrent "thinking" networks** - [DeepThinking](https://github.com/aks2203/deep-thinking)-style nets (via `AlphaZooRecurrentNet`) that iterate on a hidden state and can run for more iterations at test time than in training.  
+&nbsp;&nbsp; ✅ &nbsp; **Progressive loss** - also from DeepThinking; trains recurrent nets to produce good outputs at any iteration count.
+
+## Roadmap
+
+Planned additions:
+
+&nbsp;&nbsp; ⬜ &nbsp; **Gumbel action selection** - the Gumbel AlphaZero method for stronger play at low simulation counts.  
+&nbsp;&nbsp; ⬜ &nbsp; **Network quantization** - lower-precision inference for higher self-play throughput.
+
+## Installation
+
+AlphaZoo isn't published on PyPI yet, but it is straightforward to install from source. The [installation guide](docs/install.md) walks through the full setup - Python 3.14, GPU drivers, and the package itself.
+
+## Quick Start
+
+Pass an environment, a network, and a config, then call `train()`.
+
+A network is any `AlphaZooNet` - an `nn.Module` whose `forward(x)` returns `(policy_logits, value_estimate)`:
 
 ```python
 import torch
@@ -59,34 +98,34 @@ config = AlphaZooConfig(
     ),
 )
 
-trainer = AlphaZoo(
-    env=connect_four_v3.env(),
-    config=config,
-    model=MyNet(),
-)
-
+trainer = AlphaZoo(env=connect_four_v3.env(), config=config, model=MyNet())
 trainer.train()
-```
-
-Alphazoo has a `on_step_end` callback that can be used to hook into the training loop for checkpointing or logging:
-
-```python
-def on_step_end(az, step, metrics):
-    print(f"Step {step} | ep_len: {metrics['episode_len_mean']:.1f}")
-
-trainer.train(on_step_end=on_step_end)
 ```
 
 ## Configuration
 
-Every config field has a default value — you only need to specify what you want to change. See the [Configuration Reference](docs/configuration.md) for a complete list of all options, or check the [example config](configs/examples/connect_four.yaml).
+Every config field has a default, so you only specify what you want to change. See the [Configuration Reference](docs/configuration.md) for the complete tree, or the [example config](src/alphazoo/configs/examples/connect_four.yaml) for a full example.
 
 ## Advanced Usage
 
-You can find explanations for more advanced use cases in the [documentation](docs/details.md).
+The [advanced usage guide](docs/details.md) covers recurrent networks, custom games, training callbacks and early stopping, and saving and resuming from checkpoints.
 
-----
+
+## Acknowledgements
+
+AlphaZoo owes a lot to the open-source community around AlphaZero and MuZero. It drew inspiration and ideas from, among others:
+
+- [AlphaZero.jl](https://github.com/jonathan-laurent/AlphaZero.jl)
+- [KataGo](https://github.com/lightvector/KataGo)
+- [LightZero](https://github.com/opendilab/LightZero)
+- [alpha-zero-general](https://github.com/suragnair/alpha-zero-general)
+- [muzero-general](https://github.com/werner-duvaud/muzero-general)
+
+Thank you to everyone who built and shared them.
 
 ## References
 
--  [PettingZoo docs](https://pettingzoo.farama.org/index.html)
+- [PettingZoo documentation](https://pettingzoo.farama.org/index.html)
+- [Gymnasium documentation](https://gymnasium.farama.org/)
+- [AlphaZero (Silver et al., 2018)](https://www.science.org/doi/10.1126/science.aar6404)
+- [Configuration Reference](docs/configuration.md)
