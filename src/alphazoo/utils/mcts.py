@@ -17,13 +17,11 @@ def select_action_with_alphazero_mcts(
     obs_space_format: str,
     is_recurrent: bool = False,
     recurrent_iterations: int = 1,
+    device: str = "cpu",
 ) -> int:
     """
-    One-shot network-guided MCTS entry point for external consumers.
-
-    Wraps ``env`` as an ``IAlphazooGame``, builds a local inference client from
-    ``model``, runs a single AlphaZero-style MCTS search from a fresh root, and
-    returns the selected action.
+    Runs a single AlphaZero-style MCTS search from a fresh root, and returns the selected action.
+    "device" can be used to select where the model is hosted from.
     """
     game = PettingZooWrapper(
         env,
@@ -32,7 +30,7 @@ def select_action_with_alphazero_mcts(
         reset_env=False,
     )
     server = LpcInferenceServer(
-        ModelHost(model, training=False),
+        ModelHost(model, training=False, device=device),
         recurrent_config=RecurrentConfig(inference_iterations=recurrent_iterations) if is_recurrent else None,
     )
     explorer = Explorer(search_config)
@@ -51,11 +49,8 @@ def select_action_with_traditional_mcts(
     obs_space_format: str,
 ) -> int:
     """
-    One-shot traditional MCTS entry point for external consumers.
-
-    Wraps ``env`` as an ``IAlphazooGame``, runs a single MCTS search with
-    uniform priors and random rollouts to terminal, and returns the selected
-    action.
+    Runs a single traditional MCTS search with uniform priors and random rollouts to terminal,
+    and returns the selected action.
     """
     game = PettingZooWrapper(
         env,
