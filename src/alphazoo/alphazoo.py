@@ -255,15 +255,19 @@ class AlphaZoo:
 
     # ------------------- CHECKPOINTING ------------------- #
 
-    def save(self, path: str, save_model: bool = True) -> None:
+    def save(self, path: str, save_model: bool = True, iteration: Optional[int] = None) -> None:
         """
         Write a checkpoint directory at `path`: optimizer, scheduler, replay buffer, and
-        (when `save_model`) the full model, plus a `metadata.json` written last.
+        (when `save_model`) the full model, plus a `metadata.json` stamped with `iteration`
+        (defaults to the current step).
 
-        Thread-safe: each component is serialized directly to disk under its owning lock,
+        This method is thread-safe: each component is serialized directly to disk under its owning lock,
         so this may be called from a background thread while training runs.
+        However point-in-time consistency between the different checkpoint files is not garanteed.
         """
         os.makedirs(path, exist_ok=True)
+
+        CheckpointUtils.write_metadata(path, self.current_step if iteration is None else iteration)
 
         self.replay_buffer.write_to(os.path.join(path, CheckpointUtils.REPLAY_BUFFER_FILE))
 
@@ -273,8 +277,6 @@ class AlphaZoo:
             os.path.join(path, CheckpointUtils.SCHEDULER_FILE),
             model_path,
         )
-
-        CheckpointUtils.write_metadata(path, self.current_step)
 
     def load(
         self,

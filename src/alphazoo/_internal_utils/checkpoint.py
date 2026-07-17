@@ -14,9 +14,9 @@ logger = logging.getLogger("alphazoo")
 class CheckpointUtils:
 
     FORMAT_VERSION = 1
-    OPTIMIZER_FILE = "optimizer.pt"
-    SCHEDULER_FILE = "scheduler.pt"
-    REPLAY_BUFFER_FILE = "replay_buffer.pt"
+    OPTIMIZER_FILE = "optimizer.ckpt"
+    SCHEDULER_FILE = "scheduler.ckpt"
+    REPLAY_BUFFER_FILE = "replay_buffer.ckpt"
     MODEL_FILE = "model.pt"
     METADATA_FILE = "metadata.json"
 

@@ -118,6 +118,17 @@ def test_selective_load_only_model(work_dir) -> None:
     assert target.starting_step == 0
 
 
+def test_save_with_explicit_iteration(work_dir) -> None:
+    source = _make_trainer()
+    ckpt = os.path.join(work_dir, "ckpt")
+    source.save(ckpt, save_model=True, iteration=41)
+
+    resumed = AlphaZoo.from_checkpoint(ckpt, env=tictactoe_v3.env(), config=_make_config())
+
+    assert resumed.current_step == 41
+    assert resumed.starting_step == 42
+
+
 def test_missing_metadata_raises(work_dir) -> None:
     empty = os.path.join(work_dir, "empty")
     os.makedirs(empty)
