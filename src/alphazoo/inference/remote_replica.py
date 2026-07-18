@@ -12,7 +12,8 @@ class RemoteInferenceReplica(IInferenceReplica):
     """In-process handle to a Ray-actor inference replica. Forwards each call to
     the actor and resolves it, so the orchestrator drives a local replica and a
     remote one through the same synchronous interface. `start()` keeps the
-    actor's long-running run future; `stop()` signals the actor and waits on it."""
+    actor's long-running run future; `stop()` signals the actor,
+    waits on it, then kills the actor"""
 
     def __init__(self, actor: ActorHandle) -> None:
         self._actor = actor
@@ -43,6 +44,7 @@ class RemoteInferenceReplica(IInferenceReplica):
         self._actor.stop.remote()
         if self._run_future is not None:
             ray.get(self._run_future)
+        ray.kill(self._actor)
 
     @override
     def get_metrics(self) -> dict:

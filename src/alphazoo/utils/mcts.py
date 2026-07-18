@@ -30,7 +30,7 @@ def select_action_with_alphazero_mcts(
         reset_env=False,
     )
     server = LpcInferenceServer(
-        ModelHost(model, training=False, device=device),
+        ModelHost(model, is_recurrent=is_recurrent, training=False, device=device),
         recurrent_config=RecurrentConfig(inference_iterations=recurrent_iterations) if is_recurrent else None,
     )
     explorer = Explorer(search_config)

@@ -51,6 +51,29 @@ class CheckpointUtils:
             raise FileNotFoundError(f"Checkpoint '{directory}' is missing component '{filename}'.")
         return torch.load(file_path, map_location=map_location, weights_only=False)
 
+    # torch.jit.save/load emit a deprecation warning on Python 3.14+ pointing at torch.export.
+    # Migrating is blocked: an exported program pins non-tensor forward
+    # args to their traced values, so a recurrent net exported with one `iters_to_do`
+    # rejects every other value (verified on torch 2.12).
+    @staticmethod
+    def save_scripted_model(model: torch.jit.ScriptModule, path: str, is_recurrent: bool) -> None:
+        """Save a TorchScript model, embedding whether it is recurrent so a reader
+        knows how to call its forward without the original class."""
+        extra_files = {"is_recurrent": "1" if is_recurrent else "0"}
+        CheckpointUtils._atomic_write(
+            path, lambda temp_path: torch.jit.save(model, temp_path, _extra_files=extra_files)
+        )
+
+    @staticmethod
+    def load_scripted_model(path: str, map_location: str) -> tuple[torch.jit.ScriptModule, bool]:
+        """Load a TorchScript model saved by `save_scripted_model`, returning it
+        with the recurrent flag read back from the archive."""
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"Checkpoint is missing scripted model '{path}'.")
+        extra_files = {"is_recurrent": ""}
+        model = torch.jit.load(path, map_location=map_location, _extra_files=extra_files)
+        return model, extra_files["is_recurrent"] == b"1"
+
     @staticmethod
     def _temp_dir() -> str:
         cache_root = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")

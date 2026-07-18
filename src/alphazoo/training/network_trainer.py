@@ -66,7 +66,7 @@ class NetworkTrainer:
         CheckpointUtils.atomic_save(self.optimizer.state_dict(), optimizer_path)
         CheckpointUtils.atomic_save(self.scheduler.state_dict(), scheduler_path)
         if model_path is not None:
-            CheckpointUtils.atomic_save(self.model_host.model, model_path)
+            CheckpointUtils.save_scripted_model(self.model_host.model, model_path, self.model_host.is_recurrent())
 
     def run_training_step(self) -> None:
         replay_size: int = len(self.replay_buffer)

@@ -89,6 +89,23 @@ def test_from_checkpoint_reconstructs_model(work_dir) -> None:
     _assert_state_dicts_equal(reconstructed.get_model_state_dict(), ref_model)
 
 
+def test_reconstructed_model_is_trainable(work_dir) -> None:
+    """A model reconstructed from TorchScript (without its class) exposes trainable
+    leaf parameters and a working forward, so training can continue on it."""
+    original = _make_trainer()
+    ckpt = os.path.join(work_dir, "ckpt")
+    original.save(ckpt, save_model=True)
+
+    resumed = AlphaZoo.from_checkpoint(ckpt, env=tictactoe_v3.env(), config=_make_config())
+
+    params = list(resumed.training_host.model.parameters())
+    assert params and all(p.is_leaf and p.requires_grad for p in params), (
+        "reconstructed model has non-trainable parameters"
+    )
+    policy, value = resumed.training_host.forward(resumed.game.encode_state())
+    assert policy.shape[-1] == 9 and value.numel() == policy.shape[0]
+
+
 def test_save_model_false(work_dir) -> None:
     original = _make_trainer()
     ckpt = os.path.join(work_dir, "ckpt")

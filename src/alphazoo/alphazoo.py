@@ -8,6 +8,8 @@ from typing import Any, Optional
 import click
 import gymnasium as gym
 import ray
+import torch
+from torch import nn
 from pettingzoo.utils.env import AECEnv
 from ray.actor import ActorHandle
 
@@ -47,7 +49,8 @@ class AlphaZoo:
         self,
         env: AECEnv | gym.Env | IAlphazooGame,
         config: AlphaZooConfig,
-        model: AlphaZooNet | AlphaZooRecurrentNet,
+        model: AlphaZooNet | AlphaZooRecurrentNet | torch.jit.ScriptModule,
+        is_recurrent: Optional[bool] = None,
     ) -> None:
         self.config = config
         self.game = EnvUtils.wrap(env, config)
@@ -58,10 +61,10 @@ class AlphaZoo:
 
         # -------------------- NETWORK SETUP ------------------- #
 
-        is_recurrent_model = self._initialize_model(model)
+        is_recurrent_model = self._initialize_model(model, is_recurrent)
 
-        self.training_host = ModelHost(self.model, training=True)
-        self.inference_host = ModelHost(deepcopy(self.model), training=False)
+        self.training_host = ModelHost(self.model, is_recurrent=is_recurrent_model, training=True)
+        self.inference_host = ModelHost(deepcopy(self.model), is_recurrent=is_recurrent_model, training=False)
 
         self.optimizer = OptimizationUtils.create_optimizer(
             self.training_host.model,
@@ -116,7 +119,11 @@ class AlphaZoo:
     ) -> AlphaZoo:
         """
         Construct an instance and restore a checkpoint written by `save`.
+
+        With no `model`, the network is reconstructed from the checkpoint's
+        TorchScript `model.pt`, so the original network class is not required.
         """
+        is_recurrent: Optional[bool] = None
         if model is None:
             model_path = os.path.join(path, CheckpointUtils.MODEL_FILE)
             if not os.path.exists(model_path):
@@ -124,10 +131,10 @@ class AlphaZoo:
                     f"No model provided and checkpoint '{path}' has no saved model "
                     f"('{CheckpointUtils.MODEL_FILE}'); pass a model or save with save_model=True."
                 )
-            model = CheckpointUtils.load_component(path, CheckpointUtils.MODEL_FILE, "cpu")
+            model, is_recurrent = CheckpointUtils.load_scripted_model(model_path, "cpu")
             load_model = False  # the reconstructed model already carries the weights
 
-        instance = cls(env, config, model)
+        instance = cls(env, config, model, is_recurrent=is_recurrent)
         instance.load(
             path,
             load_model=load_model,
@@ -258,8 +265,8 @@ class AlphaZoo:
     def save(self, path: str, save_model: bool = True, iteration: Optional[int] = None) -> None:
         """
         Write a checkpoint directory at `path`: optimizer, scheduler, replay buffer, and
-        (when `save_model`) the full model, plus a `metadata.json` stamped with `iteration`
-        (defaults to the current step).
+        (when `save_model`) the TorchScript model, plus a `metadata.json` stamped with
+        `iteration` (defaults to the current step).
 
         This method is thread-safe: each component is serialized directly to disk under its owning lock,
         so this may be called from a background thread while training runs.
@@ -298,7 +305,9 @@ class AlphaZoo:
         metadata = CheckpointUtils.read_metadata(path)
 
         if load_model:
-            model = CheckpointUtils.load_component(path, CheckpointUtils.MODEL_FILE, self.training_host.device())
+            model, _ = CheckpointUtils.load_scripted_model(
+                os.path.join(path, CheckpointUtils.MODEL_FILE), self.training_host.device()
+            )
             state_dict = model.state_dict()
             self.training_host.load_state_dict(state_dict, strict=model_strict)
             self.inference_host.load_state_dict(state_dict, strict=model_strict)
@@ -332,22 +341,28 @@ class AlphaZoo:
             if callback_result is False:
                 raise _StopTraining
 
-    def _initialize_model(self, model:  AlphaZooNet | AlphaZooRecurrentNet) -> bool:
-        is_recurrent: bool = isinstance(model, AlphaZooRecurrentNet)
+    def _initialize_model(self, model: nn.Module, is_recurrent: Optional[bool]) -> bool:
+        if is_recurrent is None:
+            # A freshly-built network supplied by the caller: derive its kind and
+            # warm up any lazy layers before it is handed to the hosts.
+            if not isinstance(model, (AlphaZooNet, AlphaZooRecurrentNet)):
+                raise TypeError(
+                    "model must be an AlphaZooNet or AlphaZooRecurrentNet. See the interfaces "
+                    "in alphazoo.networks."
+                )
+            is_recurrent = isinstance(model, AlphaZooRecurrentNet)
+            dummy_state = self.game.encode_state()
+            if is_recurrent:
+                model.forward(dummy_state, iters_to_do=1)
+            else:
+                model.forward(dummy_state)
+
         if is_recurrent and self.config.recurrent is None:
             raise ValueError(
                 "A RecurrentConfig must be provided when using an AlphaZooRecurrentNet. "
                 "Add recurrent=RecurrentConfig(...) to your AlphaZooConfig."
             )
         self.model = model
-
-        # dummy forward pass to initialize possible lazy layers before passing the model to the hosts
-        dummy_state = self.game.encode_state()
-        if is_recurrent:
-            self.model.forward(dummy_state, iters_to_do=1)
-        else:
-            self.model.forward(dummy_state)
-        
         return is_recurrent
 
     def _setup_actors(

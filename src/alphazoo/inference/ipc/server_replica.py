@@ -17,7 +17,7 @@ from readerwriterlock import rwlock
 from alphazoo.configs.alphazoo_config import CacheConfig, RecurrentConfig
 
 from ...metrics import MetricsRecorder
-from ...networks.model_host import ModelHost
+from ...networks.model_host import ModelHost, SerializedModelHost
 from ..iinference_replica import IInferenceReplica
 from ..caches.keyless_cache import KeylessCache
 from .client import IpcInferenceClient
@@ -67,7 +67,7 @@ class IpcInferenceReplica(IInferenceReplica):
 
     def __init__(
         self,
-        model_host: ModelHost,
+        serialized_host: SerializedModelHost,
         num_clients: int,
         state_shape: tuple[int, ...],
         state_size: int,
@@ -75,8 +75,8 @@ class IpcInferenceReplica(IInferenceReplica):
         cache_config: CacheConfig,
         recurrent_config: Optional[RecurrentConfig]
     ) -> None:
-        self._model_host = model_host
-        self._is_recurrent = model_host.is_recurrent()
+        self._model_host = ModelHost.deserialize(serialized_host)
+        self._is_recurrent = self._model_host.is_recurrent()
         self._recurrent_iterations = recurrent_config.inference_iterations if recurrent_config else None
 
         self._cache_enabled = cache_config.enabled

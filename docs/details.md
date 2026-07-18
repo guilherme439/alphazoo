@@ -160,7 +160,7 @@ trainer.save("checkpoints/iter_100")
 
 Each component is serialized directly to disk under its own lock, so `save` is safe to call from a background thread (for example a checkpoint-writer thread) while training runs.
 
-`AlphaZoo.from_checkpoint` rebuilds a trainer from a checkpoint. With no `model` argument it reconstructs the network from the saved `model.pt`, so the checkpoint must have been written with `save_model=True`:
+`AlphaZoo.from_checkpoint` rebuilds a trainer from a checkpoint. With no `model` argument it reconstructs the network from the saved TorchScript `model.pt` via `torch.jit.load` - no original network class required - so the checkpoint must have been written with `save_model=True`:
 
 ```python
 trainer = AlphaZoo.from_checkpoint("checkpoints/iter_100", env=env, config=config)
