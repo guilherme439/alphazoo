@@ -14,6 +14,7 @@ logger = logging.getLogger("alphazoo")
 class CheckpointUtils:
 
     FORMAT_VERSION = 1
+    PICKLE_PROTOCOL = 5
     OPTIMIZER_FILE = "optimizer.ckpt"
     SCHEDULER_FILE = "scheduler.ckpt"
     REPLAY_BUFFER_FILE = "replay_buffer.ckpt"
@@ -22,7 +23,9 @@ class CheckpointUtils:
 
     @staticmethod
     def atomic_save(obj: Any, path: str) -> None:
-        CheckpointUtils._atomic_write(path, lambda temp_path: torch.save(obj, temp_path))
+        CheckpointUtils._atomic_write(
+            path, lambda temp_path: torch.save(obj, temp_path, pickle_protocol=CheckpointUtils.PICKLE_PROTOCOL)
+        )
 
     @staticmethod
     def write_metadata(directory: str, iteration: int) -> None:
@@ -52,9 +55,8 @@ class CheckpointUtils:
         return torch.load(file_path, map_location=map_location, weights_only=False)
 
     # torch.jit.save/load emit a deprecation warning on Python 3.14+ pointing at torch.export.
-    # Migrating is blocked: an exported program pins non-tensor forward
-    # args to their traced values, so a recurrent net exported with one `iters_to_do`
-    # rejects every other value (verified on torch 2.12).
+    # Migrating is blocked: an exported program pins non-tensor forward args to their traced values,
+    # so a recurrent net exported with one `iters_to_do` rejects every other value.
     @staticmethod
     def save_scripted_model(model: torch.jit.ScriptModule, path: str, is_recurrent: bool) -> None:
         """Save a TorchScript model, embedding whether it is recurrent so a reader
