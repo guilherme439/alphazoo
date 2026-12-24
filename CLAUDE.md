@@ -1,0 +1,3 @@
+- Make sure you have the venv activated, before running anything.
+- Use `logging.getLogger("alphazoo")` for output, not `print`.
+- When the code and the tests disagree, first ask: is this a bug in the code, or are the tests out of date? Fix whichever is wrong. Never make implementation decisions (method names, visibility, signatures, behavior) based on what the tests happen to call: the tests follow the code, not the other way around.
