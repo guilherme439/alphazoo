@@ -35,7 +35,7 @@ optimizer:
   type: "Adam"
 scheduler:
   type: step
-  starting_lr: 0.001
+  start_lr: 0.001
   boundaries: [10000]
   gamma: 0.1
 search:
