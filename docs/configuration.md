@@ -1,6 +1,6 @@
 # Configuration Reference
 
-All configuration is done through `AlphaZooConfig` and its nested dataclasses. Every field has a default value, so you only need to specify what you want to change.
+All configuration is done through `AlphaZooConfig` and its nested dataclasses. Every field has a default value, so you only need to specify what you want to change. A key that is not a field raises an error that names where the key is.
 
 A complete example is available at [`connect_four.yaml`](../src/alphazoo/configs/examples/connect_four.yaml).
 

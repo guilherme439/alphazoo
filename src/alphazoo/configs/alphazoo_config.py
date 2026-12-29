@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Optional
 
 from omegaconf import OmegaConf
-from pydantic import TypeAdapter
+from pydantic import ConfigDict, TypeAdapter, with_config
 
 from .optimizer_config import OptimizerConfig
 from .replay_buffer_config import ReplayBufferConfig
@@ -78,6 +78,7 @@ class LearningConfig:
     epochs: EpochsConfig = field(default_factory=EpochsConfig)
 
 
+@with_config(ConfigDict(extra="forbid"))
 @dataclass
 class AlphaZooConfig:
     verbose: bool = True
