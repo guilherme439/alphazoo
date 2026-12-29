@@ -10,7 +10,7 @@ from alphazoo.configs.alphazoo_config import AlphaZooConfig
 from alphazoo.networks import AlphaZooNet
 from alphazoo import AlphaZoo
 
-# python -m pytest test/profiling/test_profiling.py -m profiling -s 2>/dev/null
+# python -m pytest test/suites/profiling/test_profiling.py -m profiling -s 2>/dev/null
 
 class ConnectFourNet(AlphaZooNet):
     def __init__(self) -> None:

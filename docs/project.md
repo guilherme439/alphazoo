@@ -204,7 +204,9 @@ Metric types: `scalar` (last value), `mean` (running average), `counter` (accumu
 
 Optional wall-clock profiling of both the main process and Ray worker actors, activated by setting the `ALPHAZOO_PROFILE` environment variable.
 
-- **`Profiler`** (`profiler.py`): lightweight data collector and merger that wraps yappi. Provides `start()` / `stop()` for yappi lifecycle, `accumulate()` / `get_accumulated()` for collecting multiple profiling spans, and `merge()` to combine multiple profiles into a single marshaled pstat blob. `save_data_to_file()` / `save_metrics_to_file()` handle output. All data transfer between workers and the main process uses in-memory marshaled pstat dicts (to avoid using temp files).Profiles are collected once at the end of training via `_finalize_profiling()`, which writes `main_profile.prof`, `actor_profile.prof`, and `summary.txt` to a timestamped directory under `profiling/`.
+- **`Profiler`** (`profiler.py`): attaches one `py-spy record` subprocess to each profiled process by PID, sampling every thread at 100 Hz into a speedscope file. `start_main()` attaches to the main process as training starts, and `_attach_profiler()` attaches each group of workers once their actors are up: `inference_server`, `gamer`, and `reanalyser` when reanalyse is enabled. `finish()` stops every py-spy with SIGINT, so that each flushes its file, then writes `{group}_all.speedscope.json` for each group with several processes, merging the thread profiles by Python thread name and adding up their samples. `save_metrics_to_file()` writes `summary.txt` with the total run time.
+
+`_finalize_profiling()` runs at shutdown. Everything goes to a timestamped directory under `profiling/`: one `{name}.speedscope.json` and `{name}.py-spy.log` per process (`main`, `inference_server`, `gamer_0`, `gamer_1`, ...), the group aggregates, and `summary.txt`. Attaching to a process by PID needs ptrace permission, which on Linux means `cap_sys_ptrace` on the py-spy binary or `kernel.yama.ptrace_scope` set to 0. `test/suites/profiling/test_profiling.py` profiles a connect four training, and runs only when asked for, with `-m profiling`.
 
 ## Key Dependencies
 
