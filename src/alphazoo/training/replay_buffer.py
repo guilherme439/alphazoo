@@ -37,6 +37,7 @@ class ReplayBuffer:
         self._buffer: OrderedDict[int, BufferEntry] = OrderedDict()
         self._window_size = config.window_size
         self._leak_chance = config.leak_chance
+        self._merge_count_cap = config.merge_count_cap
 
         # This list and dict allows us to do sampling operations in O(batch_size) instead of O(N)
         self._shuffled_keys: list[int] = []
@@ -104,7 +105,7 @@ class ReplayBuffer:
         reanalysed_value = reanalyse_result.value
         reanalysed_policy = reanalyse_result.policy
 
-        updated_count = original_entry.count + 1
+        updated_count = self._capped_count(original_entry.count + 1)
         updated_value = original_entry.value + (reanalysed_value - original_entry.value) / updated_count
         updated_policy = reanalysed_policy
         reanalysed_entry: BufferEntry = BufferEntry(
@@ -181,11 +182,18 @@ class ReplayBuffer:
 
     def _merge_entry(self, old_entry: BufferEntry, new_entry: BufferEntry) -> None:
         # count-weighted mean of the two entries' value and policy, written into old_entry.
-        total = old_entry.count + new_entry.count
-        old_entry.value = (old_entry.value * old_entry.count + new_entry.value * new_entry.count) / total
-        old_entry.policy = (old_entry.policy * old_entry.count + new_entry.policy * new_entry.count) / total
+        # Once the total reaches the cap, old_entry only weighs what is left after new_entry.
+        total = self._capped_count(old_entry.count + new_entry.count)
+        old_weight = total - new_entry.count
+        old_entry.value = (old_entry.value * old_weight + new_entry.value * new_entry.count) / total
+        old_entry.policy = (old_entry.policy * old_weight + new_entry.policy * new_entry.count) / total
         old_entry.count = total
         old_entry.last_update = new_entry.last_update
+
+    def _capped_count(self, count: int) -> int:
+        if self._merge_count_cap is None:
+            return count
+        return min(count, self._merge_count_cap)
 
     def _new_entry(self, key: int, entry: BufferEntry) -> None:
         if self._is_full() or self._should_leak():

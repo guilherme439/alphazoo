@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from typing import Optional
 
 from .search_config import SearchConfig
 
@@ -17,4 +18,5 @@ class ReanalyseConfig:
 class ReplayBufferConfig:
     window_size: int = 10000
     leak_chance: float = 0.0
+    merge_count_cap: Optional[int] = None
     reanalyse: ReanalyseConfig = field(default_factory=ReanalyseConfig)
