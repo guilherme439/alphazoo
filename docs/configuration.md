@@ -61,6 +61,7 @@ AlphaZooConfig
 │   ├── replay_buffer: ReplayBufferConfig
 │   │   ├── window_size
 │   │   ├── leak_chance
+│   │   ├── merge_count_cap
 │   │   └── reanalyse: ReanalyseConfig
 │   │       ├── enabled
 │   │       ├── num_workers
@@ -260,6 +261,7 @@ The configured `batch_size` is automatically reduced when it would otherwise be 
 |-------|------|---------|-------------|
 | `window_size` | `int` | `10000` | Maximum number of unique positions kept in the replay buffer. When the same position shows up more than once, the entries are combined into a single one, so the buffer only grows with distinct positions. Once the cap is reached, adding a new position kicks out the oldest one. |
 | `leak_chance` | `float` | `0.0` | While the buffer is not yet full, the probability that adding a new position also drops the oldest one. `0.0` disables leaking; `1.0` keeps the buffer at its current size by leaking on every add. Has no effect once the buffer is full. |
+| `merge_count_cap` | `int` \| `null` | `null` | Caps how many samples a position's combined targets stand for. Once an entry reaches the cap, each new sample of that position (from self-play or reanalyse) weighs `1 / merge_count_cap` in its value and policy, and older samples fade out, so the targets of frequent positions keep following the newer ones. `null` averages all the samples equally. Must be at least `1`. |
 | `reanalyse` | `ReanalyseConfig` | disabled | Re-runs MCTS on buffered positions to refresh their targets. |
 
 `leak_chance` and `reanalyse` (below) are two complementary tools that address the same underlying problem: stale entries in the buffer. `leak_chance` evicts entries probabilistically to make room for fresher ones. `reanalyse` keeps entries alive but refreshes their targets with the current network. They are not really meant to be used together but they can be.
