@@ -29,11 +29,13 @@ class AlphazeroMCTS(MCTS):
 
     @override
     def _create_pool(self) -> ThreadPoolExecutor:
-        current_client_index = itertools.count()
-        def _set_inference_client() -> None:
-            self._thread_local.client = self._inference_clients[next(current_client_index)]
-
-        return ThreadPoolExecutor(max_workers=self.num_threads, initializer=_set_inference_client)
+        # The pool's threads hold their initializer and its arguments for as long as they live.
+        # If those referenced self, the pool would stay reachable from its own threads and never shut down.
+        return ThreadPoolExecutor(
+            max_workers=self.num_threads,
+            initializer=_set_inference_client,
+            initargs=(self._thread_local, self._inference_clients, itertools.count()),
+        )
 
 
     def run(
@@ -100,3 +102,10 @@ class AlphazeroMCTS(MCTS):
 
         return value
 
+
+def _set_inference_client(
+    thread_local: threading.local,
+    inference_clients: list[IInferenceClient],
+    client_index: itertools.count,
+) -> None:
+    thread_local.client = inference_clients[next(client_index)]
